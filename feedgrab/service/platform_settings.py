@@ -202,11 +202,19 @@ PLATFORM_SETTINGS_SCHEMA = PlatformSettingsSchema(
                     "graphql",
                     options=(
                         {"label": "GraphQL 默认流程", "value": "graphql"},
-                        {"label": "TwitterAPI.io 付费 API", "value": "api"},
+                        {"label": "付费 API", "value": "api"},
                     ),
                 ),
                 PlatformSettingField("X_API_SAVE_DIRECTLY", "boolean", "付费 API 结果直接保存", "x", False),
-                PlatformSettingField("TWITTERAPI_IO_KEY", "secret", "TwitterAPI.io Key", "x", secret=True),
+                PlatformSettingField(
+                    "X_PAID_API", "enum", "付费 API 数据源", "x", "twitterapi.io",
+                    options=(
+                        {"label": "TwitterAPI.io（已停服）", "value": "twitterapi.io"},
+                        {"label": "Blipbird", "value": "blipbird"},
+                    ),
+                ),
+                PlatformSettingField("BLIPBIRD_API_KEY", "secret", "Blipbird Key", "x", secret=True),
+                PlatformSettingField("TWITTERAPI_IO_KEY", "secret", "TwitterAPI.io Key（旧）", "x", secret=True),
             ),
         ),
         PlatformSettingsGroup(

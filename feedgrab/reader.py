@@ -708,11 +708,11 @@ class UniversalReader:
         # Check if full API path is requested (server deployment)
         from feedgrab.config import x_api_provider
         if x_api_provider() == "api":
-            from feedgrab.config import twitterapi_io_key
-            if not twitterapi_io_key():
+            from feedgrab.config import x_paid_api, x_paid_api_key
+            provider = x_paid_api()
+            if not x_paid_api_key(provider):
                 raise ValueError(
-                    "X_API_PROVIDER=api 但 TWITTERAPI_IO_KEY 未配置。\n"
-                    "请在 .env 中设置 TWITTERAPI_IO_KEY=xxx\n"
+                    "X_API_PROVIDER=api 需要配置 X_PAID_API=blipbird 和 BLIPBIRD_API_KEY，"
                     "或改回 X_API_PROVIDER=graphql 使用免费 GraphQL 方案"
                 )
 
@@ -724,7 +724,7 @@ class UniversalReader:
                 filtered_info = f", 互动过滤: {result['filtered']}"
 
             summary = (
-                f"账号推文批量抓取完成 (via TwitterAPI.io)\n"
+                f"账号推文批量抓取完成 (via {provider})\n"
                 f"总数: {result['total']}, 成功: {result['fetched']}, "
                 f"跳过: {result['skipped']}, 失败: {result['failed']}"
                 f"{filtered_info}\n"

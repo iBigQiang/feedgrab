@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Twitter/X User Tweets batch fetcher via TwitterAPI.io paid API.
+Twitter/X User Tweets batch fetcher via the selected paid API.
 
 Two entry points:
     1. fetch_api_supplementary() — replaces Playwright browser search supplementary
@@ -16,7 +16,7 @@ Design:
     - Shares dedup index with GraphQL mode (seamless switching)
     - Supports engagement filtering (likes/retweets/views, OR logic)
 
-Cost: ~$0.15 per 1,000 tweets discovered via API.
+Live requests may incur charges from the selected provider.
 """
 
 import json
@@ -32,6 +32,7 @@ from feedgrab.config import (
     x_user_tweets_since,
     force_refetch,
     x_api_save_directly,
+    x_paid_api,
     x_api_min_likes,
     x_api_min_retweets,
     x_api_min_views,
@@ -112,7 +113,9 @@ def _get_cache_path(screen_name: str, since_date: str = "") -> Path:
     index_dir = get_index_path().parent
     index_dir.mkdir(parents=True, exist_ok=True)
     suffix = f"_since_{since_date}" if since_date else ""
-    return index_dir / f".api_discovery_{screen_name.lower()}{suffix}.jsonl"
+    # Preserve existing checkpoints, but never resume a different provider's search.
+    prefix = ".blipbird_discovery" if x_paid_api() == "blipbird" else ".api_discovery"
+    return index_dir / f"{prefix}_{screen_name.lower()}{suffix}.jsonl"
 
 
 def _load_discovery_cache(cache_path: Path) -> tuple[List[dict], set, bool]:
@@ -388,7 +391,7 @@ def _save_batch_record(
     payload = {
         "fetched_at": datetime.now().isoformat(),
         "screen_name": screen_name,
-        "provider": "twitterapi.io",
+        "provider": x_paid_api(),
         "since": since_date or "",
         "total": len(tweet_list),
         "tweets": tweet_list,
@@ -670,7 +673,7 @@ async def fetch_api_supplementary(
 
     Replaces twitter_search_tweets.fetch_search_supplementary().
     Called from twitter_user_tweets.py when UserTweets hits ~800 limit
-    and TWITTERAPI_IO_KEY is configured.
+    and the selected paid provider has a key.
 
     Args:
         screen_name: Twitter handle (without @)
@@ -756,7 +759,7 @@ async def fetch_api_supplementary(
 # ---------------------------------------------------------------------------
 
 async def fetch_api_user_tweets(profile_url: str) -> dict:
-    """Batch-fetch ALL tweets from a user via TwitterAPI.io paid API.
+    """Batch-fetch ALL tweets from a user via the selected paid API.
 
     Standalone full API path — does not depend on GraphQL UserTweets.
     Used when X_API_PROVIDER=api (server deployment, no cookies needed).
@@ -786,7 +789,7 @@ async def fetch_api_user_tweets(profile_url: str) -> dict:
     is_force = force_refetch()
 
     logger.info(
-        f"{log_prefix} 配置: provider=api, "
+        f"{log_prefix} 配置: provider={x_paid_api()}, "
         f"save_directly={x_api_save_directly()}, "
         f"since={since_date or '全部'}, "
         f"min_likes={x_api_min_likes()}, "
