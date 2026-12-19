@@ -1,9 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-TwitterAPI.io HTTP client — paid API for tweet data retrieval.
-
-API Docs: https://docs.twitterapi.io
-Pricing: $0.15 per 1,000 tweets ($1 = 100,000 credits)
+Paid X API client for tweet data retrieval.
 
 Supports:
     - Advanced Search (date-ranged, engagement-filtered)
@@ -19,14 +16,17 @@ import requests
 from loguru import logger
 from typing import Dict, Any, Optional, List
 
-from feedgrab.config import twitterapi_io_key
+from feedgrab.config import x_paid_api, x_paid_api_key
 from feedgrab.utils import http_client
 
 # ---------------------------------------------------------------------------
 # Constants
 # ---------------------------------------------------------------------------
 
-BASE_URL = "https://api.twitterapi.io"
+BASE_URLS = {
+    "twitterapi.io": "https://api.twitterapi.io",
+    "blipbird": "https://api.blipbird.com",
+}
 ADVANCED_SEARCH_ENDPOINT = "/twitter/tweet/advanced_search"
 USER_LAST_TWEETS_ENDPOINT = "/twitter/user/last_tweets"
 
@@ -39,14 +39,13 @@ RETRY_DELAY = 5  # seconds
 # Internal helpers
 # ---------------------------------------------------------------------------
 
-def _get_headers() -> dict:
-    """Build request headers with API key."""
-    api_key = twitterapi_io_key()
+def _get_headers(provider: str) -> dict:
+    """Use only the credential bound to the selected host."""
+    api_key = x_paid_api_key(provider)
     if not api_key:
-        raise RuntimeError(
-            "TwitterAPI.io API Key 未配置。"
-            "请在 .env 中设置 TWITTERAPI_IO_KEY=xxx"
-        )
+        if provider == "blipbird":
+            raise RuntimeError("请在 .env 中设置 BLIPBIRD_API_KEY")
+        raise RuntimeError("TwitterAPI.io 已停服。可配置 X_PAID_API=blipbird 和 BLIPBIRD_API_KEY")
     return {
         "X-API-Key": api_key,
         "Content-Type": "application/json",
@@ -54,7 +53,7 @@ def _get_headers() -> dict:
 
 
 def _request_with_retry(
-    url: str,
+    endpoint: str,
     params: Optional[dict] = None,
     max_retries: int = MAX_RETRIES,
     retry_delay: float = RETRY_DELAY,
@@ -71,7 +70,9 @@ def _request_with_retry(
     Returns:
         Parsed JSON dict, or None if all retries failed.
     """
-    headers = _get_headers()
+    provider = x_paid_api()
+    url = BASE_URLS[provider] + endpoint
+    headers = _get_headers(provider)
 
     for attempt in range(max_retries + 1):
         try:
@@ -80,14 +81,17 @@ def _request_with_retry(
                 params=params,
                 headers=headers,
                 timeout=DEFAULT_TIMEOUT,
+                allow_redirects=False,
             )
 
-            # Auth errors — don't retry
-            if resp.status_code in (401, 403):
+            # Never forward a key through a redirect or retry a retired service.
+            if provider == "twitterapi.io" and resp.status_code == 410:
                 raise RuntimeError(
-                    f"TwitterAPI.io 认证失败 (HTTP {resp.status_code}): "
-                    f"{resp.text[:200]}"
+                    "TwitterAPI.io 已永久停服 (HTTP 410)。可配置 X_PAID_API=blipbird "
+                    "和 BLIPBIRD_API_KEY，或移除旧密钥并使用 GraphQL。"
                 )
+            if 300 <= resp.status_code < 400 or resp.status_code in (401, 402, 403):
+                raise RuntimeError(f"{provider} 请求失败 (HTTP {resp.status_code})")
 
             # Rate limit — retry with backoff
             if resp.status_code == 429:
@@ -122,6 +126,14 @@ def _request_with_retry(
 
             # Success
             data = resp.json()
+
+            # An error envelope must not mark the discovery cache complete.
+            if provider == "blipbird":
+                if not isinstance(data, dict) or data.get("status") == "error":
+                    raise RuntimeError("Blipbird 请求失败，请检查密钥、余额及查询参数")
+                page = data.get("data") if endpoint == USER_LAST_TWEETS_ENDPOINT else data
+                if not isinstance(page, dict) or not isinstance(page.get("tweets"), list):
+                    raise RuntimeError("Blipbird 响应缺少推文列表")
 
             # Check API-level error
             if data.get("status") == "error":
@@ -193,8 +205,7 @@ def search_tweets(
     if cursor:
         params["cursor"] = cursor
 
-    url = f"{BASE_URL}{ADVANCED_SEARCH_ENDPOINT}"
-    return _request_with_retry(url, params=params)
+    return _request_with_retry(ADVANCED_SEARCH_ENDPOINT, params=params)
 
 
 def get_user_last_tweets(
@@ -220,8 +231,7 @@ def get_user_last_tweets(
     if cursor:
         params["cursor"] = cursor
 
-    url = f"{BASE_URL}{USER_LAST_TWEETS_ENDPOINT}"
-    return _request_with_retry(url, params=params)
+    return _request_with_retry(USER_LAST_TWEETS_ENDPOINT, params=params)
 
 
 # ---------------------------------------------------------------------------

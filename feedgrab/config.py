@@ -470,23 +470,35 @@ def x_search_browser_fallback() -> bool:
 
 
 # ---------------------------------------------------------------------------
-# TwitterAPI.io paid API (supplementary / standalone)
+# Paid X API (supplementary / standalone)
 # ---------------------------------------------------------------------------
 
 def twitterapi_io_key() -> str:
-    """TwitterAPI.io API Key. Empty = not configured.
-
-    When configured, used as supplementary for UserTweets (replacing browser search).
-    Get your key at https://twitterapi.io
-    """
+    """Legacy TwitterAPI.io key. Never sent to another provider."""
     return os.getenv("TWITTERAPI_IO_KEY", "").strip()
+
+
+def x_paid_api() -> str:
+    """Paid data source, independent of the GraphQL vs API discovery mode."""
+    provider = os.getenv("X_PAID_API", "").strip().lower() or "twitterapi.io"
+    if provider not in ("twitterapi.io", "blipbird"):
+        raise ValueError("X_PAID_API 仅支持 twitterapi.io 或 blipbird")
+    return provider
+
+
+def x_paid_api_key(provider: str) -> str:
+    if provider == "blipbird":
+        return os.getenv("BLIPBIRD_API_KEY", "").strip()
+    if provider == "twitterapi.io":
+        return twitterapi_io_key()
+    raise ValueError("未知的 X_PAID_API 数据源")
 
 
 def x_api_provider() -> str:
     """API provider for user tweet batch fetch.
 
     'graphql' (default) — free GraphQL + optional API supplementary
-    'api' — full TwitterAPI.io paid API path (no cookie needed, server-friendly)
+    'api' — paid API discovery using X_PAID_API
     """
     val = os.getenv("X_API_PROVIDER", "graphql").strip().lower()
     if val not in ("graphql", "api"):

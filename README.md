@@ -505,17 +505,17 @@ sessions/
 
 所以 likes / 点赞者抓到空结果，含义是「你不是本人 / 不是作者」，**不是**「对方隐藏了列表」——X 只把这两个列表暴露给唯一一个账号。
 
-### TwitterAPI.io 付费 API（可选）
+### X 账号推文的付费数据源（可选）
 
-替代浏览器搜索补充的服务器友好方案，无推文数量限制，$0.15/千条。
+[TwitterAPI.io 已于 2026 年 12 月 19 日永久停服](https://twitterapi.io/)。如果之前用它抓取账号推文，移除 `TWITTERAPI_IO_KEY`，按下方示例选择 Blipbird 并配置独立密钥。旧密钥不会发送到新服务。测试密钥只返回样例，实时请求可能产生费用。
 
-**使用场景**：
-- 推文超过 800 条时自动替代 Playwright 浏览器搜索（配置 API Key 即可）
-- 服务器部署：`X_API_PROVIDER=api` 全量走付费 API，无需 Cookie 和浏览器
+- 仅使用免费流程时，保持 `X_API_PROVIDER=graphql`，不配置付费密钥。
+- 使用 GraphQL 且启用历史搜索补充时，配置以下两项会在历史数据不足时用付费搜索代替浏览器搜索。
+- 使用 `X_API_PROVIDER=api` 时，通过付费搜索发现推文，结果为空时再查询用户时间线。切换服务后会重新发现推文，各服务的断点缓存独立，已保存推文仍共用去重索引。
 
 ```env
-# .env 配置
-TWITTERAPI_IO_KEY=your_api_key       # 从 https://twitterapi.io 获取
+X_PAID_API=blipbird
+BLIPBIRD_API_KEY=your_api_key
 # X_API_PROVIDER=graphql             # graphql(默认) | api(全量付费API)
 # X_API_SAVE_DIRECTLY=false          # true=直接保存(快,无图片) | false=GraphQL补全(推荐)
 # X_API_MIN_LIKES=                   # 最低点赞数（留空=不过滤，三项为 OR 关系）
@@ -772,7 +772,8 @@ cp .env.example .env
 | `X_LIST_TWEETS_SUMMARY` | 否 | 列表抓取后生成汇总表格 MD + CSV（默认：`false`） |
 | `X_SEARCH_SUPPLEMENTARY` | 否 | 搜索补充开关，UserTweets 不够时自动按月搜索补充（默认：`true`） |
 | `X_SEARCH_MAX_PAGES_PER_CHUNK` | 否 | 每个月度搜索分片最大分页数（默认：`50`） |
-| `TWITTERAPI_IO_KEY` | 否 | TwitterAPI.io 付费 API Key，从 https://twitterapi.io 获取 |
+| `X_PAID_API` | 否 | 付费数据源，默认保留旧的 `twitterapi.io`（已停服），可选 `blipbird` |
+| `BLIPBIRD_API_KEY` | 否 | 仅选择 `blipbird` 时使用的独立密钥 |
 | `X_API_PROVIDER` | 否 | `graphql`（默认）或 `api`（全量走付费 API） |
 | `X_API_SAVE_DIRECTLY` | 否 | `true`=直接保存 API 数据 / `false`=GraphQL 补全（默认） |
 | `X_API_MIN_LIKES` | 否 | 最低点赞数过滤（留空=不过滤，三项 OR 关系） |
@@ -881,7 +882,7 @@ feedgrab/
 │   │   ├── twitter_list_tweets.py# List 列表批量抓取（按天数过滤+会话去重+线程深度抓取）
 │   │   ├── twitter_search_tweets.py# 浏览器搜索补充（突破 UserTweets 800 条限制，按月分片+响应拦截）
 │   │   ├── twitter_keyword_search.py# 关键词搜索（x-so 命令，纯 GraphQL + 互动排序汇总表格）
-│   │   ├── twitter_api.py       # TwitterAPI.io 付费 API 客户端（搜索+用户推文）
+│   │   ├── twitter_api.py       # X 付费 API 客户端（搜索+用户推文）
 │   │   ├── twitter_api_user_tweets.py# 付费 API 补充/全量抓取（替代浏览器搜索）
 │   │   ├── twitter_markdown.py# 线程 Markdown 渲染器（YAML front matter + 媒体）
 │   │   ├── wechat.py          # Jina → Playwright WeChat JS 提取

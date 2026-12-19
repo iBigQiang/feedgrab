@@ -478,17 +478,17 @@ live fetches on 2026-08-31 (primary `@iBigQiang` vs. spare `x_2.json`), not by g
 An empty likes/favoriters result therefore means "you are not the owner/author", **not** "they hid
 the list" — X exposes those lists to one account only.
 
-### TwitterAPI.io Paid API (Optional)
+### Optional paid data source for X account posts
 
-Server-friendly alternative to browser search supplement. No tweet count limit, $0.15/1K tweets.
+[TwitterAPI.io shut down on December 19, 2026](https://twitterapi.io/). To switch to Blipbird, remove `TWITTERAPI_IO_KEY` and set both variables below. The old key is never forwarded. Test keys return samples. Live reads can incur charges.
 
-**Use cases**:
-- Auto-replaces Playwright browser search when tweets exceed 800 (just configure API Key)
-- Server deployment: `X_API_PROVIDER=api` for full API-only path, no cookies or browser needed
+- To keep the free GraphQL path, leave `X_API_PROVIDER=graphql` and omit paid API keys.
+- With GraphQL and historical search supplementation enabled, the settings below replace browser search with paid search when older posts are missing.
+- With `X_API_PROVIDER=api`, discovery uses paid search and falls back to the user timeline for empty results. Switching services starts a new discovery cache and keeps the shared deduplication index for saved posts.
 
 ```env
-# .env configuration
-TWITTERAPI_IO_KEY=your_api_key       # Get from https://twitterapi.io
+X_PAID_API=blipbird
+BLIPBIRD_API_KEY=your_api_key
 # X_API_PROVIDER=graphql             # graphql(default) | api(full paid API)
 # X_API_SAVE_DIRECTLY=false          # true=save directly(fast,no images) | false=GraphQL supplement(recommended)
 # X_API_MIN_LIKES=                   # Min likes filter (empty=no filter, OR logic across all three)
@@ -698,7 +698,8 @@ cp .env.example .env
 | `X_LIST_TWEETS_SUMMARY` | No | Generate summary table (MD + CSV) after list fetch (default: `false`) |
 | `X_SEARCH_SUPPLEMENTARY` | No | Search supplement when UserTweets insufficient (default: `true`) |
 | `X_SEARCH_MAX_PAGES_PER_CHUNK` | No | Max pages per monthly search chunk (default: `50`) |
-| `TWITTERAPI_IO_KEY` | No | TwitterAPI.io paid API key from https://twitterapi.io |
+| `X_PAID_API` | No | Paid data source. Defaults to the legacy `twitterapi.io` (discontinued). Set `blipbird` to opt in. |
+| `BLIPBIRD_API_KEY` | No | Separate key used only when `blipbird` is selected. |
 | `X_API_PROVIDER` | No | `graphql` (default) or `api` (full paid API) |
 | `X_API_SAVE_DIRECTLY` | No | `true`=save API data directly / `false`=GraphQL supplement (default) |
 | `X_API_MIN_LIKES` | No | Min likes filter (empty=no filter, OR logic across all three) |
@@ -793,7 +794,7 @@ feedgrab/
 │   │   ├── twitter_list_tweets.py # List tweets batch fetch (day-filtered + conversation dedup)
 │   │   ├── twitter_search_tweets.py # Browser search supplement (breaks 800 limit)
 │   │   ├── twitter_keyword_search.py # Keyword search (x-so command, pure GraphQL + engagement-ranked table)
-│   │   ├── twitter_api.py     # TwitterAPI.io paid API client
+│   │   ├── twitter_api.py     # Paid X API client
 │   │   ├── twitter_api_user_tweets.py # Paid API supplement/full fetch
 │   │   ├── twitter_markdown.py# Thread Markdown renderer (YAML front matter + media)
 │   │   ├── wechat.py          # Jina → Playwright WeChat JS extraction
